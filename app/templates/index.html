@@ -1,0 +1,234 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Online Banking (Demo)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+  body { font-family: system-ui, Arial, sans-serif; margin: 24px; max-width: 900px; }
+  h1 { margin-bottom: 0; }
+  .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin: 16px 0; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  label { display: block; font-size: 12px; color: #555; }
+  input { padding: 8px; border: 1px solid #ccc; border-radius: 8px; }
+  button { padding: 8px 12px; border-radius: 8px; border: 1px solid #333; background:#111; color:#fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  pre { background: #f7f7f7; padding: 8px; border-radius: 8px; overflow: auto; }
+  .muted { color:#666; font-size: 12px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:12px; }
+  .hr { height:1px; background:#eee; margin:16px 0; }
+  </style>
+</head>
+<body>
+  <h1>Welcome to Online Banking</h1>
+</body>
+</html>
+</head>
+<body>
+  <h1>Online Banking</h1>
+  <div class="muted">Demo UI talking to your local API</div>
+
+  <!-- Auth -->
+  <div class="card">
+    <h2>1) Register / Login</h2>
+    <div class="grid">
+      <div>
+        <label>Email</label>
+        <input id="email" type="email" value="a@a.com" />
+      </div>
+      <div>
+        <label>Password</label>
+        <input id="password" type="password" value="Passw0rd!" />
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button onclick="register()">Register</button>
+      <button onclick="login()">Login</button>
+      <span class="muted" id="authStatus"></span>
+    </div>
+    <div class="hr"></div>
+    <div><label>Access Token</label><pre id="tokenBox" style="white-space:break-spaces"></pre></div>
+  </div>
+
+  <!-- Accounts -->
+  <div class="card">
+    <h2>2) Accounts</h2>
+    <div class="row">
+      <div>
+        <label>Currency</label>
+        <input id="currency" value="INR" />
+      </div>
+      <button onclick="createAccount()">Create Account</button>
+    </div>
+
+    <div class="row" style="margin-top:8px">
+      <div>
+        <label>Account ID</label>
+        <input id="accountId" value="1" />
+      </div>
+      <button onclick="getAccount()">Get Account</button>
+    </div>
+
+    <pre id="accountBox"></pre>
+  </div>
+
+    <!-- Money Ops -->
+  <div class="card">
+    <h2>3) Deposit / Withdraw</h2>
+    <div class="grid">
+      <div>
+        <label>Account ID</label>
+        <input id="moneyAccountId" value="1" />
+      </div>
+      <div>
+        <label>Amount</label>
+        <input id="amount" type="number" step="0.01" value="1000" />
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button onclick="deposit()">Deposit</button>
+      <button onclick="withdraw()">Withdraw</button>
+    </div>
+    <pre id="moneyBox"></pre>
+  </div>
+
+  <!-- Transfer -->
+  <div class="card">
+    <h2>4) Transfer</h2>
+    <div class="grid">
+      <div>
+        <label>From Account ID</label>
+        <input id="fromId" value="1" />
+      </div>
+      <div>
+        <label>To Account ID</label>
+        <input id="toId" value="2" />
+      </div>
+      <div>
+        <label>Amount</label>
+        <input id="xferAmount" type="number" step="0.01" value="300" />
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button onclick="transfer()">Transfer</button>
+    </div>
+    <pre id="xferBox"></pre>
+  </div>
+
+  <!-- History -->
+  <div class="card">
+    <h2>5) Transaction History</h2>
+    <div class="row">
+      <div>
+        <label>Account ID</label>
+        <input id="histAccountId" value="1" />
+      </div>
+      <button onclick="history()">Load History</button>
+    </div>
+    <pre id="histBox"></pre>
+  </div>
+
+  <script>
+    const API = ""; // same origin
+
+    let token = "";
+
+    function setToken(t) {
+      token = t;
+      document.getElementById("tokenBox").textContent = t || "(not logged in)";
+    }
+
+    function headers(json=true) {
+      const h = {};
+      if (json) h["Content-Type"] = "application/json";
+      if (token) h["Authorization"] = "Bearer " + token;
+      return h;
+    }
+
+    async function register() {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const r = await fetch(API + "/auth/register", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ email, password })
+      });
+      const data = await r.json();
+      document.getElementById("authStatus").textContent = r.ok ? "Registered" : (data.error || JSON.stringify(data));
+    }
+
+    async function login() {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const r = await fetch(API + "/auth/login", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ email, password })
+      });
+      const data = await r.json();
+      if (r.ok) {
+        setToken(data.access_token);
+        document.getElementById("authStatus").textContent = "Logged in";
+      } else {
+        document.getElementById("authStatus").textContent = data.error || JSON.stringify(data);
+      }
+    }
+
+    async function createAccount() {
+      const currency = document.getElementById("currency").value.trim() || "INR";
+      const r = await fetch(API + "/accounts", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ currency })
+      });
+      document.getElementById("accountBox").textContent = JSON.stringify(await r.json(), null, 2);
+    }
+
+    async function getAccount() {
+      const id = document.getElementById("accountId").value;
+      const r = await fetch(API + `/accounts/${id}`, { headers: headers(false) });
+      document.getElementById("accountBox").textContent = JSON.stringify(await r.json(), null, 2);
+    }
+
+    async function deposit() {
+      const id = document.getElementById("moneyAccountId").value;
+      const amount = parseFloat(document.getElementById("amount").value);
+      const r = await fetch(API + `/accounts/${id}/deposit`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ amount })
+      });
+      document.getElementById("moneyBox").textContent = JSON.stringify(await r.json(), null, 2);
+    }
+
+    async function withdraw() {
+      const id = document.getElementById("moneyAccountId").value;
+      const amount = parseFloat(document.getElementById("amount").value);
+      const r = await fetch(API + `/accounts/${id}/withdraw`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ amount })
+      });
+      document.getElementById("moneyBox").textContent = JSON.stringify(await r.json(), null, 2);
+    }
+
+    async function transfer() {
+      const from_account_id = parseInt(document.getElementById("fromId").value, 10);
+      const to_account_id   = parseInt(document.getElementById("toId").value, 10);
+      const amount          = parseFloat(document.getElementById("xferAmount").value);
+      const r = await fetch(API + `/accounts/transfer`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ from_account_id, to_account_id, amount })
+      });
+      document.getElementById("xferBox").textContent = JSON.stringify(await r.json(), null, 2);
+    }
+
+    async function history() {
+      const id = document.getElementById("histAccountId").value;
+      const r = await fetch(API + `/accounts/${id}/transactions`, { headers: headers(false) });
+      document.getElementById("histBox").textContent = JSON.stringify(await r.json(), null, 2);
+    }
+  </script>
+</body>
+</html>
